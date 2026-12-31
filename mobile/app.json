@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Amazing-B",
+    "slug": "amazing-b",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#1b6ef5"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "mu.alphabyte.amazingb"
+    },
+    "android": {
+      "package": "mu.alphabyte.amazingb",
+      "adaptiveIcon": {
+        "backgroundColor": "#1b6ef5"
+      },
+      "permissions": [
+        "CAMERA"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Amazing-B to use the camera to scan product barcodes."
+        }
+      ],
+      "expo-asset"
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:3456"
+    }
+  }
+}

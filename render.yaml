@@ -1,0 +1,33 @@
+# Render Blueprint — deploy the Amazing-B web app + API.
+# Push this repo to GitHub/GitLab, then in Render: New → Blueprint → pick the repo.
+# Render reads this file and creates the web service automatically.
+#
+# Runtime: Node (native). SQLite writes to ./data which is EPHEMERAL on the free
+# plan, so `startCommand` reseeds demo data on every cold start (guarded: it only
+# seeds when the DB is empty). For persistent data, see the disk note below.
+
+services:
+  - type: web
+    name: amazing-b
+    runtime: node
+    plan: free                 # upgrade to 'starter' to attach a persistent disk
+    region: singapore          # closest to Mauritius; change if desired
+    buildCommand: npm install && npm run build
+    startCommand: npm run seed:once && npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.1
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+    # ── Persistent data (optional, requires plan: starter or higher) ──
+    # Uncomment the disk block and DB_PATH to keep invoices/payments across restarts:
+    # disk:
+    #   name: amazing-b-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    # Then add this env var:
+    #   - key: DB_PATH
+    #     value: /var/data/amazingb.db
