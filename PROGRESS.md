@@ -208,6 +208,7 @@ cd android && EXPO_PUBLIC_API_URL=http://10.0.2.2:3456 ./gradlew assembleDebug
 | 2026-12-31 (flows+EAS) | ✅ Deeper emulator flows verified (products, barcode→camera permission, invoice detail, mark-as-sent write, record-payment write→backend PAID). ✅ `eas.json` created (3 profiles). Physical-phone/iOS/EAS documented (need external hardware/accounts) |
 | 2026-12-31 (APK) | ✅ Standalone release APK built (78 MB, embedded JS bundle, 4 ABIs, debug-keystore signed) + validated running without Metro. `mobile/build-apk.sh <URL>` created. Awaiting public backend URL to bake final client-demo APK |
 | 2026-12-31 (deploy) | ✅ Chose Render over Vercel (SQLite writable-disk requirement). Added `render.yaml` + idempotent `lib/seed-once.ts` boot bootstrap + `.gitignore`. Verified seed-once (empty→seed, populated→skip), prod build, and full runtime sim (landing 200, Bearer login, dashboard 200, CORS *). Repo git-initialized & committed (push-ready) |
+| 2027-01-01 (push+buildfix) | ✅ Pushed to GitHub `abdulhanan8527/InvoiceMaker` (rebased onto remote README). Fixed Render build failure: `npm ci --include=dev` (devDeps were skipped by NODE_ENV=production) + excluded `mobile/` from web tsconfig (RN type-check was breaking build). Reproduced & verified fix in clean clone; pushed commit 4bafb22 |
 
 ---
 
@@ -243,6 +244,13 @@ git branch -M main && git push -u origin main
 Persistence note: free tier resets data on spin-down/redeploy (reseeded automatically). For data that survives restarts, set `plan: starter` in render.yaml and uncomment the `disk:` + `DB_PATH` block.
 
 **Then bake the APK:** `cd mobile && ./build-apk.sh https://amazing-b.onrender.com` → fresh signed release APK in `dist/` pointing at the live backend.
+
+### ⚠️ Render build troubleshooting (fixed in commit 4bafb22)
+First Render deploy failed: `Module not found: Can't resolve '@/components/ui'` + log showed only "added 62 packages".
+Two compounding root causes, both now fixed:
+1. **`NODE_ENV=production` made `npm install` skip devDependencies** (typescript/tailwindcss/postcss/autoprefixer/tsx absent) → Next couldn't run the TS/`@`-alias build pipeline. **Fix:** `buildCommand: npm ci --include=dev && npm run build`.
+2. **Root `tsconfig.json` `include: ["**/*.tsx"]` swept in the `mobile/` React Native app** → `next build` type-checked `mobile/App.tsx` and failed `Cannot find module 'react-native'` (mobile deps aren't installed in the web build). **Fix:** added `"mobile"` to tsconfig `exclude`.
+Verified by reproducing Render's clean-clone build locally: prod-only install fails; full install + `mobile` excluded → build succeeds (full route table). `tsx` stays installed for `seed:once` at start (Render keeps build-time node_modules for the run phase).
 
 ---
 
