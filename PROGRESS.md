@@ -193,7 +193,7 @@ cd android && EXPO_PUBLIC_API_URL=http://10.0.2.2:3456 ./gradlew assembleDebug
 - [ ] Rate limiting on /api/auth/login; tighter CORS origin allowlist for production web
 - [ ] Session refresh / token expiry UX in mobile (401 → auto-logout exists)
 - [ ] CI: run `npm test` + `tsc --noEmit` (web & mobile) + smoke on push
-- [ ] Deploy: Vercel (web+API) + set EXPO_PUBLIC_API_URL to production URL in EAS build env
+- [ ] Deploy: **Render** chosen (SQLite needs writable disk; Vercel serverless breaks writes). Config ready in `render.yaml` — push to GitHub + connect Blueprint. Then set `EXPO_PUBLIC_API_URL`/rebuild APK with the Render URL.
 - [ ] Backups for data/amazingb.db
 
 ---
@@ -207,6 +207,42 @@ cd android && EXPO_PUBLIC_API_URL=http://10.0.2.2:3456 ./gradlew assembleDebug
 | 2026-12-31 (emulator) | ✅ Native Android APK built (Gradle, 139 MB), installed on spark_lite AVD (API 35), login + dashboard verified with live data, screenshots saved, PROGRESS.md created |
 | 2026-12-31 (flows+EAS) | ✅ Deeper emulator flows verified (products, barcode→camera permission, invoice detail, mark-as-sent write, record-payment write→backend PAID). ✅ `eas.json` created (3 profiles). Physical-phone/iOS/EAS documented (need external hardware/accounts) |
 | 2026-12-31 (APK) | ✅ Standalone release APK built (78 MB, embedded JS bundle, 4 ABIs, debug-keystore signed) + validated running without Metro. `mobile/build-apk.sh <URL>` created. Awaiting public backend URL to bake final client-demo APK |
+| 2026-12-31 (deploy) | ✅ Chose Render over Vercel (SQLite writable-disk requirement). Added `render.yaml` + idempotent `lib/seed-once.ts` boot bootstrap + `.gitignore`. Verified seed-once (empty→seed, populated→skip), prod build, and full runtime sim (landing 200, Bearer login, dashboard 200, CORS *). Repo git-initialized & committed (push-ready) |
+
+---
+
+## 🌐 Deployment — Render (backend for the mobile APK + public web demo)
+
+**Why Render, not Vercel:** the app uses SQLite (`better-sqlite3`) writing to a local file. Vercel is serverless with a read-only/ephemeral filesystem → invoice/payment **writes would fail**, and native modules are unreliable there. Render runs a long-lived Node container with a writable disk → fits this app.
+
+Config added (all committed, push-ready):
+- `render.yaml` — Blueprint: `runtime: node`, `buildCommand: npm install && npm run build`, `startCommand: npm run seed:once && npm start`, health check `/`, region singapore, `NODE_VERSION=22.23.1`
+- `lib/seed-once.ts` (+ `npm run seed:once`) — boot bootstrap that seeds demo data **only if the DB is empty** (idempotent). On Render free tier (ephemeral disk) it repopulates every cold start; on a paid disk it's a no-op once data exists.
+- `.gitignore` — excludes node_modules, .next, data/*.db, dist/, mobile/android, .qoder
+- `package.json` — added `engines.node: 22.x`, `seed:once` script; `tsconfig.json` excludes `lib/seed-once.ts`
+
+**Verified locally (simulating Render's exact start command):**
+| Check | Result |
+|---|---|
+| `seed:once` on empty DB | ✅ seeds 3 businesses + demo logins |
+| `seed:once` on populated DB | ✅ skips (idempotent) |
+| `npm run build` | ✅ clean |
+| `PORT=… DB_PATH=… npm start` → landing | ✅ 200 |
+| login → Bearer token (64 chars) | ✅ |
+| `/api/dashboard` via Bearer | ✅ 200 |
+| CORS preflight `OPTIONS /api/*` | ✅ `access-control-allow-origin: *` (mobile APK can call it) |
+
+**Deploy steps (needs your Render + GitHub accounts):**
+```bash
+# 1. push this repo to your GitHub (repo is already git-initialized & committed)
+git remote add origin https://github.com/abdulhanan8527/<repo-name>.git
+git branch -M main && git push -u origin main
+# 2. Render dashboard → New → Blueprint → connect the repo → it reads render.yaml → Apply
+# 3. When the deploy finishes, copy the public URL, e.g. https://amazing-b.onrender.com
+```
+Persistence note: free tier resets data on spin-down/redeploy (reseeded automatically). For data that survives restarts, set `plan: starter` in render.yaml and uncomment the `disk:` + `DB_PATH` block.
+
+**Then bake the APK:** `cd mobile && ./build-apk.sh https://amazing-b.onrender.com` → fresh signed release APK in `dist/` pointing at the live backend.
 
 ---
 
