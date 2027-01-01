@@ -23,6 +23,12 @@ export PATH="$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
 echo "==> Baking API URL: $API_URL"
 cd "$HERE"
 
+echo "==> Clearing stale JS bundle + Metro cache..."
+echo "    (Gradle does NOT track EXPO_PUBLIC_* as a task input, so an env-only"
+echo "     change would otherwise reuse the previous bundle with the OLD URL.)"
+rm -rf node_modules/.cache
+find android/app/build -name 'index.android.bundle' -delete 2>/dev/null || true
+
 echo "==> Building release APK (embedded JS bundle)..."
 cd android
 EXPO_PUBLIC_API_URL="$API_URL" ./gradlew assembleRelease --no-daemon
@@ -37,6 +43,15 @@ mkdir -p "$OUT"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DEST="$OUT/Amazing-B-demo-$STAMP.apk"
 cp "$APK" "$DEST"
+
+echo "==> Verifying the backend URL is baked into the JS bundle..."
+if unzip -p "$DEST" assets/index.android.bundle | grep -aqF "$API_URL"; then
+  echo "    ✅ confirmed inside bundle: $API_URL"
+else
+  echo "    ❌ ERROR: '$API_URL' NOT found in bundle — the build is stale."
+  echo "       Run: (cd android && ./gradlew clean) then re-run this script."
+  rm -f "$DEST"; exit 1
+fi
 
 echo "==> APK ready:"
 echo "    $DEST"

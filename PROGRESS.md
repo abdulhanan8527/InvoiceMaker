@@ -209,6 +209,7 @@ cd android && EXPO_PUBLIC_API_URL=http://10.0.2.2:3456 ./gradlew assembleDebug
 | 2026-12-31 (APK) | ✅ Standalone release APK built (78 MB, embedded JS bundle, 4 ABIs, debug-keystore signed) + validated running without Metro. `mobile/build-apk.sh <URL>` created. Awaiting public backend URL to bake final client-demo APK |
 | 2026-12-31 (deploy) | ✅ Chose Render over Vercel (SQLite writable-disk requirement). Added `render.yaml` + idempotent `lib/seed-once.ts` boot bootstrap + `.gitignore`. Verified seed-once (empty→seed, populated→skip), prod build, and full runtime sim (landing 200, Bearer login, dashboard 200, CORS *). Repo git-initialized & committed (push-ready) |
 | 2027-01-01 (push+buildfix) | ✅ Pushed to GitHub `abdulhanan8527/InvoiceMaker` (rebased onto remote README). Fixed Render build failure: `npm ci --include=dev` (devDeps were skipped by NODE_ENV=production) + excluded `mobile/` from web tsconfig (RN type-check was breaking build). Reproduced & verified fix in clean clone; pushed commit 4bafb22 |
+| 2027-01-01 (LIVE) | ✅ Backend deployed & verified at https://amazing-b.onrender.com (login/dashboard/CORS all 200/*). ✅ Baked final client-demo APK `dist/Amazing-B-demo-20270101-113334.apk` (Render URL grep-verified in bundle). ✅ On-device E2E on emulator: fresh install → live Render login → dashboard live data (Rs 77,552 collected, 8 customers, 12 products). Hardened build-apk.sh against the stale-bundle pitfall |
 
 ---
 
@@ -251,6 +252,21 @@ Two compounding root causes, both now fixed:
 1. **`NODE_ENV=production` made `npm install` skip devDependencies** (typescript/tailwindcss/postcss/autoprefixer/tsx absent) → Next couldn't run the TS/`@`-alias build pipeline. **Fix:** `buildCommand: npm ci --include=dev && npm run build`.
 2. **Root `tsconfig.json` `include: ["**/*.tsx"]` swept in the `mobile/` React Native app** → `next build` type-checked `mobile/App.tsx` and failed `Cannot find module 'react-native'` (mobile deps aren't installed in the web build). **Fix:** added `"mobile"` to tsconfig `exclude`.
 Verified by reproducing Render's clean-clone build locally: prod-only install fails; full install + `mobile` excluded → build succeeds (full route table). `tsx` stays installed for `seed:once` at start (Render keeps build-time node_modules for the run phase).
+
+### ✅ DEPLOYED & VERIFIED LIVE (2027-01-01)
+Backend is live at **https://amazing-b.onrender.com** (Render free tier, singapore). Verified remotely: landing `HTTP 200`; `POST /api/auth/login` → 64-char Bearer token; `GET /api/dashboard` via Bearer `200`; `OPTIONS` preflight `access-control-allow-origin: *`.
+
+**Final client-demo APK:** `dist/Amazing-B-demo-20270101-113334.apk` (78 MB, release, embedded JS bundle, 4 ABIs, debug-keystore signed) with `https://amazing-b.onrender.com` baked in — grep-verified inside `assets/index.android.bundle`: 1 hit for the Render URL, 0 for the old LAN IP.
+
+**On-device E2E (emulator `spark_lite`, standalone — no Metro):** fresh install (`pm clear`) → login screen shows `Server: https://amazing-b.onrender.com` → tapped **Business** demo → authenticated over HTTPS to Render → dashboard rendered **live seeded data**: COLLECTED Rs 77,552.00 · OUTSTANDING Rs 47,717.05 · OVERDUE Rs 16,592.25 (2 invoices) · 8 customers · 12 products · 6-mo billing-vs-collections chart · low-stock alert. Screenshot: `screenshots/09-release-live-render-dashboard.png`.
+
+⚠️ **Stale-bundle pitfall (now fixed in `build-apk.sh`):** Gradle's `bundleReleaseJsAndAssets` does NOT track `EXPO_PUBLIC_*` env vars, so the first rebuild reused the previous bundle (still had the old LAN IP) yet reported "BUILD SUCCESSFUL (350 up-to-date)". The script now clears `node_modules/.cache` + the generated bundle before building and **grep-verifies the URL inside the final APK** (fails loudly if missing). Manual clean: `(cd android && ./gradlew clean)` then rebuild.
+
+**Install on the client's Android phone:**
+```bash
+adb install -r dist/Amazing-B-demo-20270101-113334.apk
+```
+Or send the APK (WhatsApp/email/Drive) → open on the phone → allow "Install unknown apps". Works over mobile data or any Wi-Fi (backend is public HTTPS). Demo logins: `demo@amazingb.mu/demo1234` (owner), `staff@amazingb.mu/staff1234`, `admin@amazingb.mu/admin1234` — or just tap Business/Staff/Admin on the login screen.
 
 ---
 
